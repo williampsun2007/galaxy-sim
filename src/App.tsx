@@ -7,7 +7,7 @@ type Star = {
   vy: number
 }
 
-const STAR_COUNT = 3000
+const STAR_COUNT = 300
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -25,7 +25,7 @@ function App() {
     const stars: Star[] = []
     for (let i = 0; i < STAR_COUNT; i++) {
       stars[i] = {x: Math.random() * canvas.width, y: Math.random() * canvas.height, 
-        vx: Math.random() * 2 - 1, vy: Math.random() * 2 - 1}
+        vx: 0, vy: 0}
     }
 
     let animationId = 0
@@ -50,7 +50,9 @@ function App() {
         if (stars[i].y < 0) {
           stars[i].y = canvas.height
         }
+      }
 
+      for (let i = 0; i < STAR_COUNT; i++) {
         ctx.beginPath()
         ctx.arc(stars[i].x, stars[i].y, 1.5, 0, Math.PI * 2)
         ctx.fill()
