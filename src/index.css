@@ -1,0 +1,11 @@
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  background: black;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  border: 1px solid #444;
+}
