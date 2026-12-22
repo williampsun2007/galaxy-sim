@@ -1,17 +1,32 @@
 import { useEffect, useRef } from 'react'
+import { type Star, STAR_COUNT, computeForces, computeEnergy, 
+  stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
 
-type Star = {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  ax: number
-  ay: number
+function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
+  // box
+  ctx.strokeStyle = '#555'
+  ctx.strokeRect(x, y, w, h)
+  if (values.length < 2) return
+
+  // scale so the line fills the box vertically
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min || 1
+
+  ctx.fillStyle = 'white'
+  ctx.fillText(`Max Energy: ${max.toFixed(2)}`, x + w + 5, y + 10)
+  ctx.fillText(`Min Energy: ${min.toFixed(2)}`, x + w + 5, y + h)
+
+  ctx.strokeStyle = '#4af'
+  ctx.beginPath()
+  values.forEach((v, i) => {
+    const px = x + (i / (values.length - 1)) * w
+    const py = y + h - ((v - min) / range) * h
+    if (i === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  })
+  ctx.stroke()
 }
-
-const STAR_COUNT = 300
-const G = 2
-const SOFTENING = 5
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -37,12 +52,16 @@ function App() {
     let lastFpsTime = performance.now()
     let fps = 0
     let lastTime = performance.now()
+    let totalFrameCount = 0
+    const energyHistory: number[] = []
 
+    computeForces(stars)
     const frame = (now: number) => {
       const dt = Math.min((now - lastTime) / 16.667, 3)
       lastTime = now
 
       frameCount += 1
+      totalFrameCount += 1
       if (performance.now() - lastFpsTime >= 1000) {
         fps = frameCount
         frameCount = 0
@@ -52,27 +71,14 @@ function App() {
       ctx.fillStyle = 'white'
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      for (let i = 0; i < STAR_COUNT; i++) {
-        stars[i].ax = 0
-        stars[i].ay = 0
-        for (let j = 0; j < STAR_COUNT; j++) {
-          if (i !== j) {
-            const dx = stars[j].x - stars[i].x
-            const dy = stars[j].y - stars[i].y
-            const distSq = (dx * dx) + (dy * dy) + (SOFTENING * SOFTENING)
-            const dist = Math.sqrt(distSq)
+      stepLeapfrog(stars, dt)
 
-            stars[i].ax += G * dx / (distSq * dist)
-            stars[i].ay += G * dy / (distSq * dist)
-          }
+      const energy = computeEnergy(stars)
+      if (totalFrameCount % 5 === 0) {
+        energyHistory.push(energy)
+        if (energyHistory.length > 300) {
+          energyHistory.shift()
         }
-      }
-
-      for (let i = 0; i < STAR_COUNT; i++) {
-        stars[i].vx += stars[i].ax * dt
-        stars[i].vy += stars[i].ay * dt
-        stars[i].x += stars[i].vx * dt
-        stars[i].y += stars[i].vy * dt
       }
 
       for (let i = 0; i < STAR_COUNT; i++) {
@@ -83,6 +89,9 @@ function App() {
 
       ctx.font = '16px monospace'
       ctx.fillText(`FPS: ${fps}`, 10, 20)
+      ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 40)
+
+      drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
 
       animationId = requestAnimationFrame(frame)
     }
