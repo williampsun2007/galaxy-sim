@@ -36,8 +36,12 @@ function App() {
     let frameCount = 0
     let lastFpsTime = performance.now()
     let fps = 0
+    let lastTime = performance.now()
 
-    const frame = () => {
+    const frame = (now: number) => {
+      const dt = Math.min((now - lastTime) / 16.667, 3)
+      lastTime = now
+
       frameCount += 1
       if (performance.now() - lastFpsTime >= 1000) {
         fps = frameCount
@@ -65,10 +69,10 @@ function App() {
       }
 
       for (let i = 0; i < STAR_COUNT; i++) {
-        stars[i].vx += stars[i].ax
-        stars[i].vy += stars[i].ay
-        stars[i].x += stars[i].vx
-        stars[i].y += stars[i].vy
+        stars[i].vx += stars[i].ax * dt
+        stars[i].vy += stars[i].ay * dt
+        stars[i].x += stars[i].vx * dt
+        stars[i].y += stars[i].vy * dt
       }
 
       for (let i = 0; i < STAR_COUNT; i++) {
