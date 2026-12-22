@@ -10,7 +10,7 @@ type Star = {
 }
 
 const STAR_COUNT = 300
-const G = 5
+const G = 2
 const SOFTENING = 5
 
 function App() {
@@ -33,8 +33,18 @@ function App() {
     }
 
     let animationId = 0
+    let frameCount = 0
+    let lastFpsTime = performance.now()
+    let fps = 0
 
     const frame = () => {
+      frameCount += 1
+      if (performance.now() - lastFpsTime >= 1000) {
+        fps = frameCount
+        frameCount = 0
+        lastFpsTime = performance.now()
+      }
+
       ctx.fillStyle = 'white'
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
@@ -66,6 +76,9 @@ function App() {
         ctx.arc(stars[i].x, stars[i].y, 1.5, 0, Math.PI * 2)
         ctx.fill()
       }
+
+      ctx.font = '16px monospace'
+      ctx.fillText(`FPS: ${fps}`, 10, 20)
 
       animationId = requestAnimationFrame(frame)
     }
