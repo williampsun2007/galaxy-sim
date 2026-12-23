@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { type Star, STAR_COUNT, computeForces, computeEnergy, 
   stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
+import { QuadNode, buildTree } from './quadtree'
 
 function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
   // box
@@ -26,6 +27,15 @@ function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y
     else ctx.lineTo(px, py)
   })
   ctx.stroke()
+}
+
+function drawTree(ctx: CanvasRenderingContext2D, node: QuadNode) {
+  ctx.strokeRect(node.cx - node.half, node.cy - node.half, node.half * 2, node.half * 2)
+  if (node.children !== null) {
+    for (const child of node.children) {
+      drawTree(ctx, child)
+    }
+  }
 }
 
 function App() {
@@ -92,6 +102,10 @@ function App() {
       ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 40)
 
       drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
+
+      const tree = buildTree(stars)
+      ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
+      drawTree(ctx, tree)
 
       animationId = requestAnimationFrame(frame)
     }
