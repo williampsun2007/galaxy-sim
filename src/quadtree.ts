@@ -1,4 +1,4 @@
-import { type Star } from './physics'
+import { type Star, G, SOFTENING, THETA } from './physics'
 
 export class QuadNode {
     cx: number
@@ -75,7 +75,39 @@ export function buildTree(stars: Star[]): QuadNode {
     for (let i = 0; i < stars.length; i++) {
         root.insert(stars[i])
     }
-
         
     return root
+}
+
+export function addForceFromNode(node: QuadNode, star: Star) {
+    if (node.mass === 0) {
+        return
+    }
+
+    if (node.children === null && node.star === star) {
+        return
+    }
+
+    const dx = node.comX - star.x
+    const dy = node.comY - star.y
+    const distSq = (dx * dx) + (dy * dy) + (SOFTENING * SOFTENING)
+    const dist = Math.sqrt(distSq)
+
+    if (node.children === null || (2 * node.half) / dist < THETA) {
+        star.ax += G * node.mass * dx / (distSq * dist) 
+        star.ay += G * node.mass * dy / (distSq * dist) 
+    } else {
+        for (let i = 0; i < node.children!.length; i++) {
+            addForceFromNode(node.children![i], star)
+        }
+    }
+}
+
+export function computeForcesBH(stars: Star[]) {
+    const root = buildTree(stars)
+    for (let i = 0; i < stars.length; i++) {
+        stars[i].ax = 0
+        stars[i].ay = 0
+        addForceFromNode(root, stars[i])
+    }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { type Star, STAR_COUNT, computeForces, computeEnergy, 
   stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
-import { QuadNode, buildTree } from './quadtree'
+import { QuadNode, buildTree, computeForcesBH } from './quadtree'
 
 function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
   // box
@@ -63,10 +63,15 @@ function App() {
     let fps = 0
     let lastTime = performance.now()
     let totalFrameCount = 0
+    let useBH = true
+    let showEnergy = true
+    let showTree = true
     const energyHistory: number[] = []
 
-    computeForces(stars)
+    computeForcesBH(stars)
     const frame = (now: number) => {
+      const forceFn = useBH ? computeForcesBH : computeForces
+
       const dt = Math.min((now - lastTime) / 16.667, 3)
       lastTime = now
 
@@ -80,32 +85,35 @@ function App() {
 
       ctx.fillStyle = 'white'
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.font = '16px monospace'
 
-      stepLeapfrog(stars, dt)
+      stepLeapfrog(stars, dt, forceFn)
 
-      const energy = computeEnergy(stars)
-      if (totalFrameCount % 5 === 0) {
-        energyHistory.push(energy)
-        if (energyHistory.length > 300) {
-          energyHistory.shift()
+      if (showEnergy) {
+        const energy = computeEnergy(stars)
+        if (totalFrameCount % 5 === 0) {
+          energyHistory.push(energy)
+          if (energyHistory.length > 300) {
+            energyHistory.shift()
+          }
         }
+
+        ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 40)
+        drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
       }
 
       for (let i = 0; i < STAR_COUNT; i++) {
-        ctx.beginPath()
-        ctx.arc(stars[i].x, stars[i].y, 1.5, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.fillRect(stars[i].x - 1, stars[i].y - 1, 2, 2)
       }
 
-      ctx.font = '16px monospace'
       ctx.fillText(`FPS: ${fps}`, 10, 20)
-      ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 40)
+      ctx.fillText(`Method: ${useBH ? 'Barnes-Hut' : 'Brute force'}`, 10, 70)
 
-      drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
-
-      const tree = buildTree(stars)
-      ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
-      drawTree(ctx, tree)
+      if (showTree) {
+        const tree = buildTree(stars)
+        ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
+        drawTree(ctx, tree)
+      }
 
       animationId = requestAnimationFrame(frame)
     }
@@ -115,6 +123,17 @@ function App() {
       canvas.height = window.innerHeight
     }
 
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'b') {
+        useBH = !useBH
+      } else if (e.key === 'e') {
+        showEnergy = !showEnergy
+      } else if (e.key === 't') {
+        showTree = !showTree
+      }
+    }
+
+    window.addEventListener('keydown', handleKey)
     window.addEventListener('resize', handleResize)
 
     animationId = requestAnimationFrame(frame)
@@ -122,6 +141,7 @@ function App() {
     return () => {
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
+      window.removeEventListener('keydown', handleKey)
     }
   }, [])
 

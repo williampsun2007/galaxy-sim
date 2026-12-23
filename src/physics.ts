@@ -7,9 +7,10 @@ export type Star = {
   ay: number
 }
 
-export const STAR_COUNT = 300
+export const STAR_COUNT = 10000
 export const G = 2
 export const SOFTENING = 5
+export const THETA = 0.5
 
 export function computeForces(stars: Star[]) {
     for (let i = 0; i < stars.length; i++) {
@@ -69,7 +70,7 @@ export function stepEuler(stars: Star[], dt: number) {
   }
 }
 
-export function stepLeapfrog(stars: Star[], dt: number) {
+export function stepLeapfrog(stars: Star[], dt: number, computeForcesFn: (stars: Star[]) => void) {
   for (let i = 0; i < stars.length; i++) {
     // half kick (start force)
     stars[i].vx += stars[i].ax * (dt / 2)
@@ -80,7 +81,7 @@ export function stepLeapfrog(stars: Star[], dt: number) {
   }
 
   // forces at the new positions
-  computeForces(stars)
+  computeForcesFn(stars)
 
   for (let i = 0; i < stars.length; i++) {
     // half kick (end force)
