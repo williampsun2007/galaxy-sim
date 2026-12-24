@@ -31,15 +31,15 @@ export class QuadNode {
     insert(star: Star) {
         if (this.mass === 0) {
             this.star = star
-            this.mass = 1
+            this.mass = star.m
             this.comX = star.x
             this.comY = star.y
             return
         } 
 
-        this.comX = (this.comX * this.mass + star.x) / (this.mass + 1)
-        this.comY = (this.comY * this.mass + star.y) / (this.mass + 1)
-        this.mass += 1
+        this.comX = (this.comX * this.mass + star.x * star.m) / (this.mass + star.m)
+        this.comY = (this.comY * this.mass + star.y * star.m) / (this.mass + star.m)
+        this.mass = this.mass + star.m
         
         if (this.children === null) {
             if (this.half < 0.01) return

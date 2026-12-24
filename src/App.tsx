@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { type Star, STAR_COUNT, computeForces, computeEnergy, 
+import { computeForces, computeEnergy, 
   stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
 import { QuadNode, buildTree, computeForcesBH } from './quadtree'
+import { createGalaxy } from './presets'
 
 function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
   // box
@@ -51,11 +52,9 @@ function App() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const stars: Star[] = []
-    for (let i = 0; i < STAR_COUNT; i++) {
-      stars[i] = {x: Math.random() * canvas.width, y: Math.random() * canvas.height, 
-        vx: 0, vy: 0, ax: 0, ay: 0}
-    }
+    const galaxyA = createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 200, 2000, 0.6, 0.1)
+    const galaxyB = createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 200, 2000, -0.6, -0.1)
+    const stars = [...galaxyA, ...galaxyB]
 
     let animationId = 0
     let frameCount = 0
@@ -72,7 +71,7 @@ function App() {
     const frame = (now: number) => {
       const forceFn = useBH ? computeForcesBH : computeForces
 
-      const dt = Math.min((now - lastTime) / 16.667, 3)
+      const dt = Math.min((now - lastTime) / 16.667, 1)
       lastTime = now
 
       frameCount += 1
@@ -102,7 +101,7 @@ function App() {
         drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
       }
 
-      for (let i = 0; i < STAR_COUNT; i++) {
+      for (let i = 0; i < stars.length; i++) {
         ctx.fillRect(stars[i].x - 1, stars[i].y - 1, 2, 2)
       }
 

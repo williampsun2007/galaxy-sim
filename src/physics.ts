@@ -5,11 +5,12 @@ export type Star = {
   vy: number
   ax: number
   ay: number
+  m: number
 }
 
-export const STAR_COUNT = 10000
+export const STAR_COUNT = 2000
 export const G = 2
-export const SOFTENING = 5
+export const SOFTENING = 50
 export const THETA = 0.5
 
 export function computeForces(stars: Star[]) {
@@ -23,8 +24,8 @@ export function computeForces(stars: Star[]) {
             const distSq = (dx * dx) + (dy * dy) + (SOFTENING * SOFTENING)
             const dist = Math.sqrt(distSq)
 
-            stars[i].ax += G * dx / (distSq * dist)
-            stars[i].ay += G * dy / (distSq * dist)
+            stars[i].ax += G * stars[j].m * dx / (distSq * dist)
+            stars[i].ay += G * stars[j].m * dy / (distSq * dist)
           }
         }
     }
@@ -33,7 +34,7 @@ export function computeForces(stars: Star[]) {
 export function computeEnergy(stars: Star[]): number {
     let total = 0
     for (let i = 0; i < stars.length; i++) {
-        total += (0.5 * (stars[i].vx * stars[i].vx + stars[i].vy * stars[i].vy))
+        total += (0.5 * stars[i].m * (stars[i].vx * stars[i].vx + stars[i].vy * stars[i].vy))
     }
 
     for (let i = 0; i < stars.length; i++) {
@@ -41,7 +42,8 @@ export function computeEnergy(stars: Star[]): number {
             const dx = stars[j].x - stars[i].x
             const dy = stars[j].y - stars[i].y
 
-            total -= (G / Math.sqrt(dx * dx + dy * dy + SOFTENING * SOFTENING))
+            total -= (G * stars[i].m * stars[j].m 
+                / Math.sqrt(dx * dx + dy * dy + SOFTENING * SOFTENING))
         }
     }
 
