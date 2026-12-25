@@ -5,6 +5,7 @@ import { QuadNode, buildTree, computeForcesBH } from './quadtree'
 import { createGalaxy } from './presets'
 
 const LAUNCH_SCALE = 0.01
+const MYR_PER_UNIT = 0.88
 
 function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
   // box
@@ -54,11 +55,12 @@ function App() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const galaxyA = createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 
-      200, 2000, 0.6, 0.1, "#8cf")
-    const galaxyB = createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 
-      200, 2000, -0.6, -0.1, "#fc8")
-    const stars = [...galaxyA, ...galaxyB]
+    const createInitialStars = () => [
+      ...createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 200, 2000, 0.6, 0.1, '#8cf'),
+      ...createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 200, 2000, -0.6, -0.1, '#fc8'),
+    ]
+
+    const stars = createInitialStars()
 
     let animationId = 0
     let frameCount = 0
@@ -71,6 +73,7 @@ function App() {
     let showTree = true
     let dragStart: { x: number, y: number } | null = null
     let dragEnd: { x: number, y: number } | null = null
+    let simTime = 0
     const energyHistory: number[] = []
 
     computeForcesBH(stars)
@@ -93,6 +96,8 @@ function App() {
       ctx.font = '16px monospace'
 
       stepLeapfrog(stars, dt, forceFn)
+
+      simTime += dt
 
       if (showEnergy) {
         const energy = computeEnergy(stars)
@@ -146,6 +151,13 @@ function App() {
       ctx.fillText(`FPS: ${fps}`, 10, 20)
       ctx.fillText(`Method: ${useBH ? 'Barnes-Hut' : 'Brute force'}`, 10, 70)
 
+      const myr = simTime * MYR_PER_UNIT
+      if (myr < 1000) {
+        ctx.fillText(`Time: ${myr.toFixed(0)} million years`, 10, 90)
+      } else {
+        ctx.fillText(`Time: ${(myr / 1000).toFixed(2)} billion years`, 10, 90)
+      }
+
       if (showTree) {
         const tree = buildTree(stars)
         ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
@@ -167,6 +179,16 @@ function App() {
         showEnergy = !showEnergy
       } else if (e.key === 't') {
         showTree = !showTree
+      } else if (e.key === 'c') {
+        stars.length = 0
+        energyHistory.length = 0
+        simTime = 0
+      } else if (e.key === 'r') {
+        stars.length = 0
+        energyHistory.length = 0
+        simTime = 0
+        stars.push(...createInitialStars())
+        computeForcesBH(stars)
       }
     }
 
