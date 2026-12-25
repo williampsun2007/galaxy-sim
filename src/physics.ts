@@ -6,6 +6,7 @@ export type Star = {
   ax: number
   ay: number
   m: number
+  color: string
 }
 
 export const STAR_COUNT = 2000

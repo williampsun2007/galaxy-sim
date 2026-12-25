@@ -4,6 +4,8 @@ import { computeForces, computeEnergy,
 import { QuadNode, buildTree, computeForcesBH } from './quadtree'
 import { createGalaxy } from './presets'
 
+const LAUNCH_SCALE = 0.01
+
 function drawGraph(ctx: CanvasRenderingContext2D, values: number[], x: number, y: number, w: number, h: number) {
   // box
   ctx.strokeStyle = '#555'
@@ -52,8 +54,10 @@ function App() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const galaxyA = createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 200, 2000, 0.6, 0.1)
-    const galaxyB = createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 200, 2000, -0.6, -0.1)
+    const galaxyA = createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 
+      200, 2000, 0.6, 0.1, "#8cf")
+    const galaxyB = createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 
+      200, 2000, -0.6, -0.1, "#fc8")
     const stars = [...galaxyA, ...galaxyB]
 
     let animationId = 0
@@ -65,6 +69,8 @@ function App() {
     let useBH = true
     let showEnergy = true
     let showTree = true
+    let dragStart: { x: number, y: number } | null = null
+    let dragEnd: { x: number, y: number } | null = null
     const energyHistory: number[] = []
 
     computeForcesBH(stars)
@@ -102,9 +108,41 @@ function App() {
       }
 
       for (let i = 0; i < stars.length; i++) {
+        ctx.fillStyle = stars[i].color
         ctx.fillRect(stars[i].x - 1, stars[i].y - 1, 2, 2)
       }
 
+      for (let i = 0; i < stars.length; i++) {
+        if (stars[i].m > 100) {
+          // soft glow in the galaxy's color
+          ctx.globalAlpha = 0.3
+          ctx.fillStyle = stars[i].color
+          ctx.beginPath()
+          ctx.arc(stars[i].x, stars[i].y, 12, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 1
+
+          // bright white core
+          ctx.fillStyle = 'white'
+          ctx.beginPath()
+          ctx.arc(stars[i].x, stars[i].y, 4, 0, Math.PI * 2)
+          ctx.fill()
+        }     
+      }
+
+      if (dragStart !== null && dragEnd !== null) {
+        ctx.strokeStyle = 'white'
+        ctx.beginPath()
+        ctx.arc(dragStart.x, dragStart.y, 30, 0, Math.PI * 2)
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.moveTo(dragStart.x, dragStart.y)
+        ctx.lineTo(dragEnd.x, dragEnd.y)     
+        ctx.stroke()    
+      }
+
+      ctx.fillStyle = 'white'
       ctx.fillText(`FPS: ${fps}`, 10, 20)
       ctx.fillText(`Method: ${useBH ? 'Barnes-Hut' : 'Brute force'}`, 10, 70)
 
@@ -132,8 +170,37 @@ function App() {
       }
     }
 
+    const handleMouseDown = (e: MouseEvent) => {
+      dragStart = {x: e.clientX, y: e.clientY}
+      dragEnd = {x: e.clientX, y: e.clientY}
+    }
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (dragStart !== null) {
+        dragEnd = {x: e.clientX, y: e.clientY}
+      }
+    }
+
+    const handleMouseUp = () => {
+      if (dragStart !== null) {
+        const vx = (dragEnd!.x - dragStart.x) * LAUNCH_SCALE
+        const vy = (dragEnd!.y - dragStart.y) * LAUNCH_SCALE
+
+        const newGalaxy = createGalaxy(dragStart.x, dragStart.y, 800, 
+          150, 1500, vx, vy, '#c8f')
+        stars.push(...newGalaxy)
+        computeForcesBH(stars)
+
+        dragStart = null
+        dragEnd = null
+      }
+    }
+
     window.addEventListener('keydown', handleKey)
     window.addEventListener('resize', handleResize)
+    canvas.addEventListener('mousedown', handleMouseDown)
+    canvas.addEventListener('mousemove', handleMouseMove)
+    canvas.addEventListener('mouseup', handleMouseUp)
 
     animationId = requestAnimationFrame(frame)
 
@@ -141,6 +208,9 @@ function App() {
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('keydown', handleKey)
+      canvas.removeEventListener('mousedown', handleMouseDown)
+      canvas.removeEventListener('mousemove', handleMouseMove)
+      canvas.removeEventListener('mouseup', handleMouseUp)
     }
   }, [])
 
