@@ -113,6 +113,7 @@ function App() {
       }
 
       for (let i = 0; i < stars.length; i++) {
+        if (stars[i].halo) continue
         ctx.fillStyle = stars[i].color
         ctx.fillRect(stars[i].x - 1, stars[i].y - 1, 2, 2)
       }
