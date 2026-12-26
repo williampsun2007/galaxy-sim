@@ -69,11 +69,15 @@ function App() {
     let lastTime = performance.now()
     let totalFrameCount = 0
     let useBH = true
-    let showEnergy = true
+    let showEnergy = false
     let showTree = true
     let dragStart: { x: number, y: number } | null = null
     let dragEnd: { x: number, y: number } | null = null
     let simTime = 0
+    let camX = canvas.width / 2
+    let camY = canvas.height / 2
+    let zoom = 1
+    let follow = false
     const energyHistory: number[] = []
 
     computeForcesBH(stars)
@@ -99,6 +103,76 @@ function App() {
 
       simTime += dt
 
+      if (follow) {
+        let totalMass = 0
+        let sumX = 0
+        let sumY = 0
+        for (let i = 0; i < stars.length; i++) {
+          totalMass += stars[i].m
+          sumX += stars[i].m * stars[i].x
+          sumY += stars[i].m * stars[i].y
+        }
+
+        if (totalMass > 0) {
+          const comX = sumX / totalMass
+          const comY = sumY / totalMass
+          camX += (comX - camX) * 0.1
+          camY += (comY - camY) * 0.1
+        }
+      }
+
+      ctx.save()  
+      ctx.translate(canvas.width / 2, canvas.height / 2) // 3. move to the screen center
+      ctx.scale(zoom, zoom)                            // 2. apply zoom
+      ctx.translate(-camX, -camY)                      // 1. shift so the camera's point is at the origin    
+
+      const s = 2 / zoom
+      for (let i = 0; i < stars.length; i++) {
+        if (stars[i].halo) continue
+        ctx.fillStyle = stars[i].color
+        ctx.fillRect(stars[i].x - s / 2, stars[i].y - s / 2, s, s)
+      }
+
+      for (let i = 0; i < stars.length; i++) {
+        if (stars[i].m > 100) {
+          // soft glow in the galaxy's color
+          ctx.globalAlpha = 0.3
+          ctx.fillStyle = stars[i].color
+          ctx.beginPath()
+          ctx.arc(stars[i].x, stars[i].y, 12 / zoom, 0, Math.PI * 2)   // was 12
+          ctx.fill()
+          ctx.globalAlpha = 1
+
+          // bright white core
+          ctx.fillStyle = 'white'
+          ctx.beginPath()
+          ctx.arc(stars[i].x, stars[i].y, 4 / zoom, 0, Math.PI * 2)    // was 4
+          ctx.fill()
+        }
+      }
+
+      if (dragStart !== null && dragEnd !== null) {
+        ctx.strokeStyle = 'white'
+        ctx.lineWidth = 1 / zoom          // keep the line 1 pixel thick on screen
+
+        ctx.beginPath()
+        ctx.arc(dragStart.x, dragStart.y, 30 / zoom, 0, Math.PI * 2)   // circle stays 30 px on screen
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.moveTo(dragStart.x, dragStart.y)
+        ctx.lineTo(dragEnd.x, dragEnd.y)
+        ctx.stroke()
+      }
+
+      if (showTree) {
+        const tree = buildTree(stars)
+        ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
+        drawTree(ctx, tree)
+      }
+
+      ctx.restore()
+
       if (showEnergy) {
         const energy = computeEnergy(stars)
         if (totalFrameCount % 5 === 0) {
@@ -112,45 +186,10 @@ function App() {
         drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
       }
 
-      for (let i = 0; i < stars.length; i++) {
-        if (stars[i].halo) continue
-        ctx.fillStyle = stars[i].color
-        ctx.fillRect(stars[i].x - 1, stars[i].y - 1, 2, 2)
-      }
-
-      for (let i = 0; i < stars.length; i++) {
-        if (stars[i].m > 100) {
-          // soft glow in the galaxy's color
-          ctx.globalAlpha = 0.3
-          ctx.fillStyle = stars[i].color
-          ctx.beginPath()
-          ctx.arc(stars[i].x, stars[i].y, 12, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.globalAlpha = 1
-
-          // bright white core
-          ctx.fillStyle = 'white'
-          ctx.beginPath()
-          ctx.arc(stars[i].x, stars[i].y, 4, 0, Math.PI * 2)
-          ctx.fill()
-        }     
-      }
-
-      if (dragStart !== null && dragEnd !== null) {
-        ctx.strokeStyle = 'white'
-        ctx.beginPath()
-        ctx.arc(dragStart.x, dragStart.y, 30, 0, Math.PI * 2)
-        ctx.stroke()
-
-        ctx.beginPath()
-        ctx.moveTo(dragStart.x, dragStart.y)
-        ctx.lineTo(dragEnd.x, dragEnd.y)     
-        ctx.stroke()    
-      }
-
       ctx.fillStyle = 'white'
       ctx.fillText(`FPS: ${fps}`, 10, 20)
       ctx.fillText(`Method: ${useBH ? 'Barnes-Hut' : 'Brute force'}`, 10, 70)
+      ctx.fillText(`Follow: ${follow ? 'on' : 'off'}`, 10, 110)
 
       const myr = simTime * MYR_PER_UNIT
       if (myr < 1000) {
@@ -159,14 +198,13 @@ function App() {
         ctx.fillText(`Time: ${(myr / 1000).toFixed(2)} billion years`, 10, 90)
       }
 
-      if (showTree) {
-        const tree = buildTree(stars)
-        ctx.strokeStyle = 'rgba(80, 160, 255, 0.3)'
-        drawTree(ctx, tree)
-      }
-
       animationId = requestAnimationFrame(frame)
     }
+
+    const screenToWorld = (sx: number, sy: number) => ({
+      x: camX + (sx - canvas.width / 2) / zoom,
+      y: camY + (sy - canvas.height / 2) / zoom,
+    })
 
     const handleResize = () => {
       canvas.width = window.innerWidth
@@ -190,24 +228,26 @@ function App() {
         simTime = 0
         stars.push(...createInitialStars())
         computeForcesBH(stars)
+      } else if (e.key === 'f') {
+        follow = !follow
       }
     }
 
     const handleMouseDown = (e: MouseEvent) => {
-      dragStart = {x: e.clientX, y: e.clientY}
-      dragEnd = {x: e.clientX, y: e.clientY}
+      dragStart = screenToWorld(e.clientX, e.clientY)
+      dragEnd = screenToWorld(e.clientX, e.clientY)
     }
 
     const handleMouseMove = (e: MouseEvent) => {
       if (dragStart !== null) {
-        dragEnd = {x: e.clientX, y: e.clientY}
+        dragEnd = screenToWorld(e.clientX, e.clientY)
       }
     }
 
     const handleMouseUp = () => {
       if (dragStart !== null) {
-        const vx = (dragEnd!.x - dragStart.x) * LAUNCH_SCALE
-        const vy = (dragEnd!.y - dragStart.y) * LAUNCH_SCALE
+        const vx = (dragEnd!.x - dragStart.x) * zoom * LAUNCH_SCALE
+        const vy = (dragEnd!.y - dragStart.y) * zoom * LAUNCH_SCALE
 
         const newGalaxy = createGalaxy(dragStart.x, dragStart.y, 800, 
           150, 1500, vx, vy, '#c8f')
@@ -219,11 +259,21 @@ function App() {
       }
     }
 
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (e.deltaY < 0) {
+        zoom *= 1.1
+      } else {
+        zoom /= 1.1
+      }
+    }
+
     window.addEventListener('keydown', handleKey)
     window.addEventListener('resize', handleResize)
     canvas.addEventListener('mousedown', handleMouseDown)
     canvas.addEventListener('mousemove', handleMouseMove)
     canvas.addEventListener('mouseup', handleMouseUp)
+    canvas.addEventListener('wheel', handleWheel, {passive: false})
 
     animationId = requestAnimationFrame(frame)
 
@@ -234,6 +284,7 @@ function App() {
       canvas.removeEventListener('mousedown', handleMouseDown)
       canvas.removeEventListener('mousemove', handleMouseMove)
       canvas.removeEventListener('mouseup', handleMouseUp)
+      canvas.removeEventListener('wheel', handleWheel)
     }
   }, [])
 
