@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { computeForces, computeEnergy, 
   stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
 import { QuadNode, buildTree, computeForcesBH } from './quadtree'
@@ -42,8 +42,22 @@ function drawTree(ctx: CanvasRenderingContext2D, node: QuadNode) {
   }
 }
 
+type SimControls = {
+  reset: () => void
+  clear: () => void
+  setUseBH: (value: boolean) => void
+  setShowEnergy: (value: boolean) => void
+  setShowTree: (value: boolean) => void
+  setFollow: (value: boolean) => void
+}
+
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const simRef = useRef<SimControls | null>(null)
+  const [useBHUI, setUseBHUI] = useState(true)
+  const [showEnergyUI, setShowEnergyUI] = useState(false)
+  const [showTreeUI, setShowTreeUI] = useState(true)
+  const [followUI, setFollowUI] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -188,8 +202,6 @@ function App() {
 
       ctx.fillStyle = 'white'
       ctx.fillText(`FPS: ${fps}`, 10, 20)
-      ctx.fillText(`Method: ${useBH ? 'Barnes-Hut' : 'Brute force'}`, 10, 70)
-      ctx.fillText(`Follow: ${follow ? 'on' : 'off'}`, 10, 110)
 
       const myr = simTime * MYR_PER_UNIT
       if (myr < 1000) {
@@ -211,25 +223,34 @@ function App() {
       canvas.height = window.innerHeight
     }
 
+    const clearSim = () => {
+      stars.length = 0
+      energyHistory.length = 0
+      simTime = 0
+    }
+
+    const resetSim = () => {
+      stars.length = 0
+      energyHistory.length = 0
+      simTime = 0
+      stars.push(...createInitialStars())
+      computeForcesBH(stars)
+    }
+
+    simRef.current = {
+      reset: resetSim,
+      clear: clearSim,
+      setUseBH: (value: boolean) => { useBH = value },
+      setShowEnergy: (value: boolean) => { if (value) energyHistory.length = 0; showEnergy = value },
+      setShowTree: (value: boolean) => { showTree = value },
+      setFollow: (value: boolean) => { follow = value }
+    }
+
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'b') {
-        useBH = !useBH
-      } else if (e.key === 'e') {
-        showEnergy = !showEnergy
-      } else if (e.key === 't') {
-        showTree = !showTree
-      } else if (e.key === 'c') {
-        stars.length = 0
-        energyHistory.length = 0
-        simTime = 0
+      if (e.key === 'c') {
+        clearSim()
       } else if (e.key === 'r') {
-        stars.length = 0
-        energyHistory.length = 0
-        simTime = 0
-        stars.push(...createInitialStars())
-        computeForcesBH(stars)
-      } else if (e.key === 'f') {
-        follow = !follow
+        resetSim()
       }
     }
 
@@ -285,10 +306,63 @@ function App() {
       canvas.removeEventListener('mousemove', handleMouseMove)
       canvas.removeEventListener('mouseup', handleMouseUp)
       canvas.removeEventListener('wheel', handleWheel)
+      simRef.current = null
     }
   }, [])
 
-  return <canvas ref={canvasRef}/>
+  return (
+    <>
+      <canvas ref={canvasRef} />
+      <div className="panel">
+        <button onClick={() => simRef.current?.reset()}>Reset</button>
+        <button onClick={() => simRef.current?.clear()}>Clear</button>
+        <label>
+        <input
+          type="checkbox"
+          checked={useBHUI}
+          onChange={(e) => {
+            setUseBHUI(e.target.checked)
+            simRef.current?.setUseBH(e.target.checked)
+          }}
+        />
+        Barnes-Hut
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={showEnergyUI}
+          onChange={(e) => {
+            setShowEnergyUI(e.target.checked)
+            simRef.current?.setShowEnergy(e.target.checked)
+          }}
+        />
+        Energy graph
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={showTreeUI}
+          onChange={(e) => {
+            setShowTreeUI(e.target.checked)
+            simRef.current?.setShowTree(e.target.checked)
+          }}
+        />
+        Quad tree
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={followUI}
+          onChange={(e) => {
+            setFollowUI(e.target.checked)
+            simRef.current?.setFollow(e.target.checked)
+          }}
+        />
+        Follow camera
+      </label>
+      </div>
+    </>
+  )
 }
 
 export default App
