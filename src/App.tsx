@@ -289,12 +289,12 @@ function App() {
       }
     }
 
-    const handleMouseDown = (e: MouseEvent) => {
+    const handleMouseDown = (e: PointerEvent) => {
       dragStart = screenToWorld(e.clientX, e.clientY)
       dragEnd = screenToWorld(e.clientX, e.clientY)
     }
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleMouseMove = (e: PointerEvent) => {
       if (dragStart !== null) {
         dragEnd = screenToWorld(e.clientX, e.clientY)
       }
@@ -326,9 +326,9 @@ function App() {
 
     window.addEventListener('keydown', handleKey)
     window.addEventListener('resize', handleResize)
-    canvas.addEventListener('mousedown', handleMouseDown)
-    canvas.addEventListener('mousemove', handleMouseMove)
-    canvas.addEventListener('mouseup', handleMouseUp)
+    canvas.addEventListener('pointerdown', handleMouseDown)
+    canvas.addEventListener('pointermove', handleMouseMove)
+    canvas.addEventListener('pointerup', handleMouseUp)
     canvas.addEventListener('wheel', handleWheel, {passive: false})
 
     animationId = requestAnimationFrame(frame)
@@ -337,8 +337,8 @@ function App() {
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('keydown', handleKey)
-      canvas.removeEventListener('mousedown', handleMouseDown)
-      canvas.removeEventListener('mousemove', handleMouseMove)
+      canvas.removeEventListener('pointerdown', handleMouseDown)
+      canvas.removeEventListener('pointermove', handleMouseMove)
       canvas.removeEventListener('mouseup', handleMouseUp)
       canvas.removeEventListener('wheel', handleWheel)
       simRef.current = null
