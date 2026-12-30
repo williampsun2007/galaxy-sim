@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { computeForces, computeEnergy, 
+import { type Star, computeForces, computeEnergy, 
   stepSemiImplicit, stepEuler, stepLeapfrog } from './physics'
 import { QuadNode, buildTree, computeForcesBH } from './quadtree'
 import { createGalaxy } from './presets'
@@ -49,7 +49,13 @@ type SimControls = {
   setShowEnergy: (value: boolean) => void
   setShowTree: (value: boolean) => void
   setFollow: (value: boolean) => void
+  setIntegrator: (value: Integrator) => void
+  setStarsPerGalaxy: (value: number) => void
+  setScenario: (value: Scenario) => void
 }
+
+type Integrator = 'euler' | 'semi' | 'leapfrog'
+type Scenario = 'major' | 'minor' | 'single' | 'empty'
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -58,6 +64,9 @@ function App() {
   const [showEnergyUI, setShowEnergyUI] = useState(false)
   const [showTreeUI, setShowTreeUI] = useState(true)
   const [followUI, setFollowUI] = useState(false)
+  const [integratorUI, setIntegratorUI] = useState<Integrator>('leapfrog')
+  const [starCountUI, setStarCountUI] = useState(1500)
+  const [scenarioUI, setScenarioUI] = useState<Scenario>('major')
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -69,11 +78,27 @@ function App() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const createInitialStars = () => [
-      ...createGalaxy(canvas.width * 0.3, canvas.height * 0.4, 1500, 200, 2000, 0.6, 0.1, '#8cf'),
-      ...createGalaxy(canvas.width * 0.7, canvas.height * 0.6, 1500, 200, 2000, -0.6, -0.1, '#fc8'),
-    ]
+    let starsPerGalaxy = 1500
+    let scenario: Scenario = 'major'
 
+    const createInitialStars = (): Star[] => {
+      const w = canvas.width
+      const h = canvas.height
+      if (scenario === 'major') {
+        return [...createGalaxy(canvas.width * 0.3, canvas.height * 0.4, starsPerGalaxy, 200, 2000, 0.6, 0.1, '#8cf'),
+                ...createGalaxy(canvas.width * 0.7, canvas.height * 0.6, starsPerGalaxy, 200, 2000, -0.6, -0.1, '#fc8'),]
+      } else if (scenario === 'minor') {
+        return [
+          ...createGalaxy(w * 0.45, h * 0.5, starsPerGalaxy, 250, 2500, 0, 0, '#8cf'),
+          ...createGalaxy(w * 0.85, h * 0.25, Math.floor(starsPerGalaxy / 4), 120, 300, -0.9, 0.3, '#fc8'),
+        ]
+      } else if (scenario === 'single') {
+        return createGalaxy(w * 0.5, h * 0.5, starsPerGalaxy, 250, 2500, 0, 0, '#8cf')
+      } else {
+        return []
+      }
+    }
+    
     const stars = createInitialStars()
 
     let animationId = 0
@@ -83,6 +108,7 @@ function App() {
     let lastTime = performance.now()
     let totalFrameCount = 0
     let useBH = true
+    let integrator: Integrator = 'leapfrog'
     let showEnergy = false
     let showTree = true
     let dragStart: { x: number, y: number } | null = null
@@ -93,6 +119,12 @@ function App() {
     let zoom = 1
     let follow = false
     const energyHistory: number[] = []
+
+    const steppers = {
+      euler: stepEuler,
+      semi: stepSemiImplicit,
+      leapfrog: stepLeapfrog,
+    }
 
     computeForcesBH(stars)
     const frame = (now: number) => {
@@ -113,7 +145,7 @@ function App() {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.font = '16px monospace'
 
-      stepLeapfrog(stars, dt, forceFn)
+      steppers[integrator](stars, dt, forceFn)
 
       simTime += dt
 
@@ -243,7 +275,10 @@ function App() {
       setUseBH: (value: boolean) => { useBH = value },
       setShowEnergy: (value: boolean) => { if (value) energyHistory.length = 0; showEnergy = value },
       setShowTree: (value: boolean) => { showTree = value },
-      setFollow: (value: boolean) => { follow = value }
+      setFollow: (value: boolean) => { follow = value },
+      setIntegrator: (value: Integrator) => { integrator = value; energyHistory.length = 0 },
+      setStarsPerGalaxy: (value: number) => { starsPerGalaxy = value },
+      setScenario: (value: Scenario) => { scenario = value; resetSim() }
     }
 
     const handleKey = (e: KeyboardEvent) => {
@@ -359,6 +394,52 @@ function App() {
           }}
         />
         Follow camera
+      </label>
+      <label>
+        Integrator{' '}
+        <select
+          value={integratorUI}
+          onChange={(e) => {
+            const value = e.target.value as Integrator
+            setIntegratorUI(value)
+            simRef.current?.setIntegrator(value)
+          }}
+        >
+          <option value="leapfrog">Leapfrog</option>
+          <option value="semi">Semi-implicit Euler</option>
+          <option value="euler">Euler</option>
+        </select>
+      </label>
+      <label>
+        Stars per galaxy: {starCountUI}
+        <input
+          type="range"
+          min={200}
+          max={4000}
+          step={100}
+          value={starCountUI}
+          onChange={(e) => {
+            const value = Number(e.target.value)
+            setStarCountUI(value)
+            simRef.current?.setStarsPerGalaxy(value)
+          }}
+        />
+      </label>
+      <label>
+        Scenario{' '}
+        <select
+          value={scenarioUI}
+          onChange={(e) => {
+            const value = e.target.value as Scenario
+            setScenarioUI(value)
+            simRef.current?.setScenario(value)
+          }}
+        >
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
+          <option value="single">Single</option>
+          <option value="empty">Empty</option>
+        </select>
       </label>
       </div>
     </>

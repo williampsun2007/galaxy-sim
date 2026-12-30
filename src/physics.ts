@@ -52,8 +52,8 @@ export function computeEnergy(stars: Star[]): number {
     return total
 }
 
-export function stepSemiImplicit(stars: Star[], dt: number) {
-    computeForces(stars);
+export function stepSemiImplicit(stars: Star[], dt: number, computeForcesFn: (stars: Star[]) => void) {
+    computeForcesFn(stars);
 
     for (let i = 0; i < stars.length; i++) {
         stars[i].vx += stars[i].ax * dt
@@ -63,8 +63,8 @@ export function stepSemiImplicit(stars: Star[], dt: number) {
     }
 }
 
-export function stepEuler(stars: Star[], dt: number) {
-  computeForces(stars)
+export function stepEuler(stars: Star[], dt: number, computeForcesFn: (stars: Star[]) => void) {
+  computeForcesFn(stars)
 
   for (let i = 0; i < stars.length; i++) {
     stars[i].x += stars[i].vx * dt    
