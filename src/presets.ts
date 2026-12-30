@@ -3,7 +3,7 @@ import { type Star, G, SOFTENING } from './physics'
 export function createGalaxy(cx: number, cy: number, numStars: number, radius: number, centralMass: number, 
     galaxyVx: number, galaxyVy: number, color: string): Star[] {
     const myStars : Star[] = []
-    const innerR = 100
+    const innerR = radius * 0.4
     const discStarMass = 0.1
     const blackHoleMass = centralMass * 0.15
     const haloMass = centralMass * 0.85

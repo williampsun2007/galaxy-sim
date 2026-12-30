@@ -228,7 +228,7 @@ function App() {
           }
         }
 
-        ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 40)
+        ctx.fillText(`Energy: ${energy.toFixed(1)}`, 10, 60)
         drawGraph(ctx, energyHistory, 10, canvas.height - 110, 300, 100)
       }
 
@@ -237,9 +237,9 @@ function App() {
 
       const myr = simTime * MYR_PER_UNIT
       if (myr < 1000) {
-        ctx.fillText(`Time: ${myr.toFixed(0)} million years`, 10, 90)
+        ctx.fillText(`Time: ${myr.toFixed(0)} million years`, 10, 40)
       } else {
-        ctx.fillText(`Time: ${(myr / 1000).toFixed(2)} billion years`, 10, 90)
+        ctx.fillText(`Time: ${(myr / 1000).toFixed(2)} billion years`, 10, 40)
       }
 
       animationId = requestAnimationFrame(frame)
@@ -435,10 +435,10 @@ function App() {
             simRef.current?.setScenario(value)
           }}
         >
-          <option value="major">Major</option>
-          <option value="minor">Minor</option>
-          <option value="single">Single</option>
-          <option value="empty">Empty</option>
+          <option value="major">Major merger</option>
+          <option value="minor">Minor merger</option>
+          <option value="single">Single galaxy</option>
+          <option value="empty">Empty (sandbox)</option>
         </select>
       </label>
       </div>
