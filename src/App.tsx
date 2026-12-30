@@ -302,8 +302,15 @@ function App() {
 
     const handleMouseUp = () => {
       if (dragStart !== null) {
-        const vx = (dragEnd!.x - dragStart.x) * zoom * LAUNCH_SCALE
-        const vy = (dragEnd!.y - dragStart.y) * zoom * LAUNCH_SCALE
+        let vx = (dragEnd!.x - dragStart.x) * LAUNCH_SCALE
+        let vy = (dragEnd!.y - dragStart.y) * LAUNCH_SCALE
+
+        const speed = Math.hypot(vx, vy)   // the total speed
+        const MAX_SPEED = 3
+        if (speed > MAX_SPEED) {
+          vx *= MAX_SPEED / speed          // shrink both by the same factor
+          vy *= MAX_SPEED / speed
+        }
 
         const newGalaxy = createGalaxy(dragStart.x, dragStart.y, 800, 
           150, 1500, vx, vy, '#c8f')
