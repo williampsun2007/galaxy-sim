@@ -62,7 +62,7 @@ function App() {
   const simRef = useRef<SimControls | null>(null)
   const [useBHUI, setUseBHUI] = useState(true)
   const [showEnergyUI, setShowEnergyUI] = useState(false)
-  const [showTreeUI, setShowTreeUI] = useState(true)
+  const [showTreeUI, setShowTreeUI] = useState(false)
   const [followUI, setFollowUI] = useState(false)
   const [integratorUI, setIntegratorUI] = useState<Integrator>('leapfrog')
   const [starCountUI, setStarCountUI] = useState(1500)
@@ -110,7 +110,7 @@ function App() {
     let useBH = true
     let integrator: Integrator = 'leapfrog'
     let showEnergy = false
-    let showTree = true
+    let showTree = false
     let dragStart: { x: number, y: number } | null = null
     let dragEnd: { x: number, y: number } | null = null
     let simTime = 0
