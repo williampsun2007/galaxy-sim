@@ -12,6 +12,7 @@ export function UsageTab() {
         <li><b>Click and drag</b> on empty space to launch a new galaxy. It appears where
           you press and flies in the direction you drag; a longer drag means a faster launch.</li>
         <li><b>Scroll</b> to zoom in and out.</li>
+        <li><b>Fit view:</b> re-centers and zooms the camera to show the whole scene, without restarting.</li>
       </ul>
 
       <h3>Controls</h3>

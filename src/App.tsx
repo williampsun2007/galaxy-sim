@@ -71,6 +71,7 @@ type SimControls = {
   setIntegrator: (value: Integrator) => void;
   setStarsPerGalaxy: (value: number) => void;
   setScenario: (value: Scenario) => void;
+  fitView: () => void;
 };
 
 type Integrator = "euler" | "semi" | "leapfrog";
@@ -101,75 +102,15 @@ function App() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let starsPerGalaxy = 1500;
-    let scenario: Scenario = "major";
-
-    const createInitialStars = (): Star[] => {
-      const w = canvas.width;
-      const h = canvas.height;
-      if (scenario === "major") {
-        return [
-          ...createGalaxy(
-            canvas.width * 0.3,
-            canvas.height * 0.4,
-            starsPerGalaxy,
-            200,
-            2000,
-            0.6,
-            0.1,
-            "#8cf",
-          ),
-          ...createGalaxy(
-            canvas.width * 0.7,
-            canvas.height * 0.6,
-            starsPerGalaxy,
-            200,
-            2000,
-            -0.6,
-            -0.1,
-            "#fc8",
-          ),
-        ];
-      } else if (scenario === "minor") {
-        return [
-          ...createGalaxy(
-            w * 0.45,
-            h * 0.5,
-            starsPerGalaxy,
-            250,
-            2500,
-            0,
-            0,
-            "#8cf",
-          ),
-          ...createGalaxy(
-            w * 0.85,
-            h * 0.25,
-            Math.floor(starsPerGalaxy / 4),
-            120,
-            300,
-            -0.9,
-            0.3,
-            "#fc8",
-          ),
-        ];
-      } else if (scenario === "single") {
-        return createGalaxy(
-          w * 0.5,
-          h * 0.5,
-          starsPerGalaxy,
-          250,
-          2500,
-          0,
-          0,
-          "#8cf",
-        );
-      } else {
-        return [];
-      }
+    const sceneSizes = {
+      major: [1400, 800],
+      minor: [1400, 900],
+      single: [700, 700],
+      empty: [1, 1],
     };
 
-    const stars = createInitialStars();
+    let starsPerGalaxy = 1500;
+    let scenario: Scenario = "major";
 
     let animationId = 0;
     let frameCount = 0;
@@ -183,12 +124,78 @@ function App() {
     let showTree = false;
     let dragStart: { x: number; y: number } | null = null;
     let dragEnd: { x: number; y: number } | null = null;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinchDist: number | null = null;
     let simTime = 0;
     let camX = canvas.width / 2;
     let camY = canvas.height / 2;
     let zoom = 1;
     let follow = false;
     const energyHistory: number[] = [];
+
+    const fitCamera = (sceneWidth: number, sceneHeight: number) => {
+      camX = 0;
+      camY = 0;
+      zoom = Math.min(
+        canvas.width / sceneWidth,
+        canvas.height / sceneHeight,
+        1,
+      );
+    };
+
+    const fitScene = () => {
+      const [w, h] = sceneSizes[scenario];
+      fitCamera(w, h);
+    };
+
+    const createInitialStars = (): Star[] => {
+      fitScene()
+
+      if (scenario === "major") {
+        return [
+          ...createGalaxy(
+            -384,
+            -95,
+            starsPerGalaxy,
+            200,
+            2000,
+            0.6,
+            0.1,
+            "#8cf",
+          ),
+          ...createGalaxy(
+            384,
+            95,
+            starsPerGalaxy,
+            200,
+            2000,
+            -0.6,
+            -0.1,
+            "#fc8",
+          ),
+        ];
+      } else if (scenario === "minor") {
+        return [
+          ...createGalaxy(-250, 60, starsPerGalaxy, 250, 2500, 0, 0, "#8cf"),
+          ...createGalaxy(
+            520,
+            -180,
+            Math.floor(starsPerGalaxy / 4),
+            120,
+            300,
+            -0.9,
+            0.3,
+            "#fc8",
+          ),
+        ];
+      } else if (scenario === "single") {
+        return createGalaxy(0, 0, starsPerGalaxy, 250, 2500, 0, 0, "#8cf");
+      } else {
+        return [];
+      }
+    };
+
+    const stars = createInitialStars();
 
     const steppers = {
       euler: stepEuler,
@@ -323,6 +330,7 @@ function App() {
     const handleResize = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      fitScene();
     };
 
     const clearSim = () => {
@@ -366,6 +374,12 @@ function App() {
         scenario = value;
         resetSim();
       },
+      fitView: fitScene,
+    };
+
+    const fingerDistance = () => {
+      const [a, b] = [...pointers.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
     };
 
     const handleKey = (e: KeyboardEvent) => {
@@ -377,17 +391,44 @@ function App() {
     };
 
     const handleMouseDown = (e: PointerEvent) => {
+      canvas.setPointerCapture(e.pointerId);
+
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size >= 2) {
+        dragStart = null; // second finger down: cancel any launch in progress
+        dragEnd = null;
+        pinchDist = fingerDistance();
+        return;
+      }
+
       dragStart = screenToWorld(e.clientX, e.clientY);
       dragEnd = screenToWorld(e.clientX, e.clientY);
     };
 
     const handleMouseMove = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return; // a mouse just hovering, with no button held
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size >= 2 && pinchDist !== null) {
+        const newDist = fingerDistance();
+        zoom *= newDist / pinchDist; // spread apart → zoom in, pinch → zoom out
+        pinchDist = newDist;
+        return;
+      }
+
       if (dragStart !== null) {
         dragEnd = screenToWorld(e.clientX, e.clientY);
       }
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+
+      if (pinchDist !== null) {
+        if (pointers.size < 2) pinchDist = null; // pinch over once fewer than 2 fingers remain
+        return; // never launch a galaxy at the end of a pinch
+      }
+
       if (dragStart !== null) {
         let vx = (dragEnd!.x - dragStart.x) * LAUNCH_SCALE;
         let vy = (dragEnd!.y - dragStart.y) * LAUNCH_SCALE;
@@ -431,6 +472,7 @@ function App() {
     canvas.addEventListener("pointerdown", handleMouseDown);
     canvas.addEventListener("pointermove", handleMouseMove);
     canvas.addEventListener("pointerup", handleMouseUp);
+    canvas.addEventListener("pointercancel", handleMouseUp);
     canvas.addEventListener("wheel", handleWheel, { passive: false });
 
     animationId = requestAnimationFrame(frame);
@@ -441,7 +483,8 @@ function App() {
       window.removeEventListener("keydown", handleKey);
       canvas.removeEventListener("pointerdown", handleMouseDown);
       canvas.removeEventListener("pointermove", handleMouseMove);
-      canvas.removeEventListener("mouseup", handleMouseUp);
+      canvas.removeEventListener("pointerup", handleMouseUp);
+      canvas.removeEventListener("pointercancel", handleMouseUp);
       canvas.removeEventListener("wheel", handleWheel);
       simRef.current = null;
     };
@@ -559,6 +602,8 @@ function App() {
                 <option value="empty">Empty (sandbox)</option>
               </select>
             </label>
+
+            <button onClick={() => simRef.current?.fitView()}>Fit view</button>
           </>
         )}
       </div>
